@@ -1,0 +1,85 @@
+services:
+  postgres:
+    build: ./postgres
+    container_name: tech_postgres
+    restart: always
+    env_file:
+      - ./postgres/.env
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - docker_compose
+
+  api:
+    depends_on:
+      - postgres
+      - kafka
+    build: ./api
+    container_name: tech_api
+    restart: always
+    env_file:
+      - ./api/.env.dev
+    volumes:
+      - ./api:/app
+    ports:
+      - "3000:3000"
+    command: npm run start:dev
+    networks:
+      - docker_compose
+
+  kafka:
+    build: ./kafka
+    container_name: tech_kafka
+    ports:
+      - "9092:9092"
+    environment:
+      # --- Configurações KRaft (Confluent Style) ---
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: 'broker,controller'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka:9093'
+      # A Confluent usa o CLUSTER_ID para formatar o armazenamento automaticamente
+      CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
+      
+      # --- Listeners ---
+      # 9092: Externo (Node.js/Ubuntu)
+      # 9093: Controller (Interno)
+      # 9094: Docker (Kafka UI)
+      KAFKA_LISTENERS: 'PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,DOCKER://0.0.0.0:9094'
+      
+      # --- Advertised Listeners (A Correção) ---
+      # Aqui dizemos explicitamente: Quem bater na 9092, fale com 127.0.0.1
+      KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://127.0.0.1:9092,DOCKER://kafka:9094'
+      
+      # --- Mapa de Segurança ---
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,DOCKER:PLAINTEXT'
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'DOCKER'
+      
+      # --- Ajustes Single Node ---
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+    networks:
+      - docker_compose
+
+  kafka-ui:
+    build: ./kafka-ui
+    container_name: tech_kafka-ui
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: Aula-Confluent
+      # Conecta na porta interna DOCKER (9094)
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9094
+      DYNAMIC_CONFIG_ENABLED: 'true'
+    depends_on:
+      - kafka
+    restart: on-failure
+    networks:
+      - docker_compose
+
+networks:
+  docker_compose:

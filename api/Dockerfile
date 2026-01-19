@@ -11,7 +11,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # 4. Instala as dependências
-RUN npm install
+#RUN npm install
 
 # 5. Copia o restante do código da pasta local (/api) para o container
 COPY . .

@@ -15,9 +15,7 @@ class Database
             database: config.db_database,
             user: config.db_user,
             password: config.db_password,
-            ssl: {
-                rejectUnauthorized: false
-            },
+            ssl: false,
             max: 20,
             idleTimeoutMillis: 30000
         };
